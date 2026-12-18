@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Questionnaire - Nolan Compass</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="container">
+        <nav class="topbar">
+            <a href="index.html" class="brand" id="t-brand">Nolan Compass</a>
+            <div class="lang-switch">
+                <button class="lang-btn" id="btn-en" onclick="setLang('en')">EN</button>
+                <button class="lang-btn" id="btn-fr" onclick="setLang('fr')">FR</button>
+            </div>
+        </nav>
+
+        <section class="card">
+            <div class="progress-wrap">
+                <div class="progress-fill" id="progress-fill"></div>
+            </div>
+            <div class="q-meta">
+                <span id="question-number">Question 1 / 24</span>
+                <span id="progress-pct">0%</span>
+            </div>
+
+            <div class="q-text" id="question-text">Loading...</div>
+
+            <div class="answers">
+                <button class="ans-btn strong-agree" id="b-sa" onclick="nextQuestion(1.0)">Strongly Agree</button>
+                <button class="ans-btn agree" id="b-a" onclick="nextQuestion(0.5)">Agree</button>
+                <button class="ans-btn" id="b-n" onclick="nextQuestion(0.0)">Neutral / Mixed</button>
+                <button class="ans-btn disagree" id="b-d" onclick="nextQuestion(-0.5)">Disagree</button>
+                <button class="ans-btn strong-disagree" id="b-sd" onclick="nextQuestion(-1.0)">Strongly Disagree</button>
+                <button class="ans-btn skip" id="b-sk" onclick="nextQuestion(null)">No opinion / Skip</button>
+            </div>
+
+            <div class="quiz-footer">
+                <button class="btn btn-secondary" id="prev-button" onclick="prevQuestion()">Back</button>
+            </div>
+        </section>
+    </main>
+
+    <script src="questions.js"></script>
+    <script>
+        var I18N = {
+            en: {
+                brand: "Nolan Compass",
+                qOf: function (i, n) { return "Question " + i + " / " + n; },
+                sa: "Strongly Agree",
+                a: "Agree",
+                n: "Neutral / Mixed",
+                d: "Disagree",
+                sd: "Strongly Disagree",
+                sk: "No opinion / Skip",
+                back: "Back"
+            },
+            fr: {
+                brand: "Boussole de Nolan",
+                qOf: function (i, n) { return "Question " + i + " / " + n; },
+                sa: "Tout à fait d'accord",
+                a: "Plutôt d'accord",
+                n: "Mitigé / Équilibré",
+                d: "Plutôt pas d'accord",
+                sd: "Pas du tout d'accord",
+                sk: "Sans opinion / Passer",
+                back: "Précédent"
+            }
+        };
+
+        var modeParam = parseInt(new URLSearchParams(window.location.search).get("mode") || "24", 10);
+        var activeQuestions = (modeParam === 48) ? questions : questions.slice(0, 24);
+        var qn = 0;
+        var answers = new Array(activeQuestions.length);
+
+        function getLang() {
+            var saved = localStorage.getItem("nolan_lang");
+            if (saved === "en" || saved === "fr") return saved;
+            return (navigator.language || "en").toLowerCase().startsWith("fr") ? "fr" : "en";
+        }
+
+        function setLang(lang) {
+            localStorage.setItem("nolan_lang", lang);
+            render();
+        }
+
+        function render() {
+            var lang = getLang();
+            var t = I18N[lang];
+            document.documentElement.lang = lang;
+            document.getElementById("btn-en").classList.toggle("active", lang === "en");
+            document.getElementById("btn-fr").classList.toggle("active", lang === "fr");
+            document.getElementById("t-brand").textContent = t.brand;
+            document.getElementById("b-sa").textContent = t.sa;
+            document.getElementById("b-a").textContent = t.a;
+            document.getElementById("b-n").textContent = t.n;
+            document.getElementById("b-d").textContent = t.d;
+            document.getElementById("b-sd").textContent = t.sd;
+            document.getElementById("b-sk").textContent = t.sk;
+            document.getElementById("prev-button").textContent = t.back;
+
+            document.getElementById("question-text").textContent = activeQuestions[qn][lang];
+            document.getElementById("question-number").textContent = t.qOf(qn + 1, activeQuestions.length);
+            var pct = Math.round((qn / activeQuestions.length) * 100);
+            document.getElementById("progress-fill").style.width = pct + "%";
+            document.getElementById("progress-pct").textContent = pct + "%";
+            document.getElementById("prev-button").style.display = (qn === 0) ? "none" : "inline-flex";
+        }
+
+        function nextQuestion(mult) {
+            answers[qn] = mult;
+            qn++;
+            if (qn < activeQuestions.length) {
+                render();
+            } else {
+                results();
+            }
+        }
+
+        function prevQuestion() {
+            if (qn > 0) {
+                qn--;
+                render();
+            }
+        }
+
+        function calcScore(score, max) {
+            if (max === 0) return 50;
+            return Math.round(100 * (max + score) / (2 * max));
+        }
+
+        function results() {
+            var final_econ = 0, final_govt = 0;
+            var eff_econ = 0, eff_govt = 0;
+            var count_econ = 0, count_govt = 0;
+            for (var i = 0; i < activeQuestions.length; i++) {
+                if (answers[i] === null || answers[i] === undefined) continue;
+                if (activeQuestions[i].effect.econ !== 0) count_econ++;
+                if (activeQuestions[i].effect.govt !== 0) count_govt++;
+                final_econ += answers[i] * activeQuestions[i].effect.econ;
+                final_govt += answers[i] * activeQuestions[i].effect.govt;
+                eff_econ += Math.abs(activeQuestions[i].effect.econ);
+                eff_govt += Math.abs(activeQuestions[i].effect.govt);
+            }
+            var markets_pct = 100 - calcScore(final_econ, eff_econ);
+            var liberty_pct = calcScore(final_govt, eff_govt);
+            var perAxis = activeQuestions.length / 2;
+            location.href = "results.html?m=" + markets_pct + "&l=" + liberty_pct + "&ne=" + count_econ + "&ng=" + count_govt + "&n=" + perAxis;
+        }
+
+        render();
+    </script>
+</body>
+</html>

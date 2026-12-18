@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Results - Nolan Compass</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="container">
+        <nav class="topbar">
+            <a href="index.html" class="brand" id="t-brand">Nolan Compass</a>
+            <div class="lang-switch">
+                <button class="lang-btn" id="btn-en" onclick="setLang('en')">EN</button>
+                <button class="lang-btn" id="btn-fr" onclick="setLang('fr')">FR</button>
+            </div>
+        </nav>
+
+        <section class="card">
+            <div class="zone-badge" id="t-zone-badge">DOMINANT QUADRANT</div>
+            <div class="zone-title" id="quadrant-label">...</div>
+            <p id="insufficient-msg" style="display:none; color:#64748b; margin-bottom:1.5rem;"></p>
+
+            <div class="bar-group">
+                <div class="bar-labels">
+                    <span id="lbl-econ-left">Redistribution: 50.0%</span>
+                    <span id="lbl-econ-right">Free Market: 50.0%</span>
+                </div>
+                <div class="bar-track">
+                    <div class="bar-econ-left" id="bar-equality"></div>
+                    <div class="bar-econ-right" id="bar-markets"></div>
+                </div>
+            </div>
+
+            <div class="bar-group">
+                <div class="bar-labels">
+                    <span id="lbl-govt-left">Liberty: 50.0%</span>
+                    <span id="lbl-govt-right">Authority: 50.0%</span>
+                </div>
+                <div class="bar-track">
+                    <div class="bar-govt-left" id="bar-liberty"></div>
+                    <div class="bar-govt-right" id="bar-authority"></div>
+                </div>
+            </div>
+
+            <div class="lang-switch" id="angle-switch" style="justify-content:center; margin: 0 auto 1rem;">
+                <button class="lang-btn" id="btn-45" onclick="setAngle('45')">Diamond (45°)</button>
+                <button class="lang-btn" id="btn-0" onclick="setAngle('0')">Square (0°)</button>
+            </div>
+
+            <div class="canvas-wrap">
+                <canvas id="nolan-canvas" width="1200" height="1200"></canvas>
+            </div>
+
+            <div class="actions-row">
+                <button class="btn btn-primary" id="t-download" onclick="downloadChart()">Download chart (PNG)</button>
+                <a href="index.html" class="btn btn-secondary" id="t-retake">Retake the test</a>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        var params = new URLSearchParams(window.location.search);
+        function safeNum(val, fallback) {
+            var n = parseFloat(val);
+            return Number.isFinite(n) ? n : fallback;
+        }
+        var markets = Math.round(Math.max(0, Math.min(100, safeNum(params.get("m"), 50))));
+        var liberty = Math.round(Math.max(0, Math.min(100, safeNum(params.get("l"), 50))));
+        var nPerAxis = Math.max(1, Math.round(safeNum(params.get("n"), 12)));
+        var ne = Math.max(0, Math.round(safeNum(params.get("ne"), nPerAxis)));
+        var ng = Math.max(0, Math.round(safeNum(params.get("ng"), nPerAxis)));
+        var minReq = Math.ceil(nPerAxis * 2 / 3);
+        var equality = 100 - markets;
+        var authority = 100 - liberty;
+        var insufficient = (ne < minReq || ng < minReq);
+
+        var I18N = {
+            en: {
+                brand: "Nolan Compass",
+                badge: "DOMINANT QUADRANT",
+                download: "Download chart (PNG)",
+                retake: "Retake the test",
+                econL: "Redistribution: " + equality + "%",
+                econR: "Free Market: " + markets + "%",
+                govtL: "Liberty: " + liberty + "%",
+                govtR: "Authority: " + authority + "%",
+                insufficientTitle: "Insufficient data",
+                insufficientDesc: "You skipped too many questions (at least " + minReq + " answers out of " + nPerAxis + " are required per axis for a reliable score).",
+                chartNote: "Indicative benchmarks · Halo = uncertainty",
+                chartTitle: "Your Position on the Nolan Chart",
+                view45: "Diamond (45°)",
+                view0: "Square (0°)",
+                xAxisDiag: "0%   Economic Freedom   100% →",
+                yAxisDiag: "← 100%   Personal Liberty   0%",
+                xAxis: "ECONOMIC FREEDOM: State / Redistribution (0%)  <---->  Free Market (100%)",
+                yAxis: "PERSONAL LIBERTY: Authority (0%)  <---->  Liberty (100%)",
+                qLeft: ["PROGRESSIVE LEFT", "(Economic control, personal liberty)"],
+                qLib: ["LIBERAL / LIBERTARIAN", "(Free market, personal liberty)"],
+                qAuth: ["AUTHORITARIAN / STATIST", "(Economic & social control)"],
+                qRight: ["CONSERVATIVE RIGHT", "(Free market, order / tradition)"],
+                you: "You (" + markets + "% Econ, " + liberty + "% Lib)",
+                medians: [
+                    ["US Median", 60, 55, 8, -10],
+                    ["EU Median", 42, 58, -8, 10],
+                    ["Swiss Median", 68, 65, -8, -10],
+                    ["Nordic Median", 48, 72, -8, 8]
+                ],
+                zones: {
+                    center: "Center / Moderate",
+                    lib: "Liberal / Libertarian",
+                    left: "Progressive Left",
+                    right: "Conservative Right",
+                    auth: "Authoritarian / Statist"
+                }
+            },
+            fr: {
+                brand: "Boussole de Nolan",
+                badge: "ZONE DOMINANTE",
+                download: "Télécharger le graphique (PNG)",
+                retake: "Recommencer le test",
+                econL: "Redistribution : " + equality + "%",
+                econR: "Marché libre : " + markets + "%",
+                govtL: "Liberté : " + liberty + "%",
+                govtR: "Autorité : " + authority + "%",
+                insufficientTitle: "Données insuffisantes",
+                insufficientDesc: "Vous avez passé trop de questions (au moins " + minReq + " réponses sur " + nPerAxis + " sont requises par axe pour un score fiable).",
+                chartNote: "Repères indicatifs · Halo = incertitude",
+                chartTitle: "Votre positionnement sur le diagramme de Nolan",
+                view45: "Losange (45°)",
+                view0: "Carré (0°)",
+                xAxisDiag: "0%   Liberté économique   100% →",
+                yAxisDiag: "← 100%   Libertés individuelles   0%",
+                xAxis: "LIBERTÉ ÉCONOMIQUE : État / Redistribution (0 %)  <---->  Marché libre (100 %)",
+                yAxis: "LIBERTÉS INDIVIDUELLES : Autorité (0 %)  <---->  Liberté (100 %)",
+                qLeft: ["GAUCHE PROGRESSISTE", "(Contrôle éco, libertés indiv.)"],
+                qLib: ["LIBÉRAL / LIBERTARIEN", "(Marché libre, libertés indiv.)"],
+                qAuth: ["AUTORITAIRE / ÉTATISTE", "(Contrôle éco & social)"],
+                qRight: ["DROITE CONSERVATRICE", "(Marché libre, ordre / tradition)"],
+                you: "Vous (" + markets + "% Éco, " + liberty + "% Lib)",
+                medians: [
+                    ["Américain médian", 60, 55, 8, -10],
+                    ["Européen médian", 42, 58, -8, 10],
+                    ["Suisse médian", 68, 65, -8, -10],
+                    ["Nordique médian", 48, 72, -8, 8]
+                ],
+                zones: {
+                    center: "Centre / Modéré",
+                    lib: "Libéral / Libertarien",
+                    left: "Gauche progressiste",
+                    right: "Droite conservatrice",
+                    auth: "Autoritaire / Étatiste"
+                }
+            }
+        };
+
+        function getLang() {
+            var saved = localStorage.getItem("nolan_lang");
+            if (saved === "en" || saved === "fr") return saved;
+            return (navigator.language || "en").toLowerCase().startsWith("fr") ? "fr" : "en";
+        }
+
+        function setLang(lang) {
+            localStorage.setItem("nolan_lang", lang);
+            render();
+        }
+
+        function getAngle() {
+            var saved = localStorage.getItem("nolan_angle");
+            return (saved === "0" || saved === "45") ? saved : "45";
+        }
+
+        function setAngle(angle) {
+            localStorage.setItem("nolan_angle", angle);
+            render();
+        }
+
+        function getZone(x, y, z) {
+            if (Math.abs(x - 50) <= 6 && Math.abs(y - 50) <= 6) return z.center;
+            if (x >= 50 && y >= 50) return z.lib;
+            if (x < 50 && y >= 50) return z.left;
+            if (x >= 50 && y < 50) return z.right;
+            return z.auth;
+        }
+
+        function render() {
+            var lang = getLang();
+            var t = I18N[lang];
+            document.documentElement.lang = lang;
+            document.getElementById("btn-en").classList.toggle("active", lang === "en");
+            document.getElementById("btn-fr").classList.toggle("active", lang === "fr");
+
+            document.getElementById("t-brand").textContent = t.brand;
+            document.getElementById("t-zone-badge").textContent = t.badge;
+            document.getElementById("t-download").textContent = t.download;
+            document.getElementById("t-retake").textContent = t.retake;
+
+            var angle = getAngle();
+            document.getElementById("btn-45").textContent = t.view45;
+            document.getElementById("btn-0").textContent = t.view0;
+            document.getElementById("btn-45").classList.toggle("active", angle === "45");
+            document.getElementById("btn-0").classList.toggle("active", angle === "0");
+
+            if (insufficient) {
+                document.getElementById("quadrant-label").textContent = t.insufficientTitle;
+                var msgEl = document.getElementById("insufficient-msg");
+                msgEl.textContent = t.insufficientDesc;
+                msgEl.style.display = "block";
+                document.querySelectorAll(".bar-group").forEach(function (el) { el.style.display = "none"; });
+                document.getElementById("angle-switch").style.display = "none";
+                document.querySelector(".canvas-wrap").style.display = "none";
+                document.getElementById("t-download").style.display = "none";
+                return;
+            }
+
+            document.getElementById("quadrant-label").textContent = getZone(markets, liberty, t.zones);
+            document.getElementById("lbl-econ-left").textContent = t.econL;
+            document.getElementById("lbl-econ-right").textContent = t.econR;
+            document.getElementById("lbl-govt-left").textContent = t.govtL;
+            document.getElementById("lbl-govt-right").textContent = t.govtR;
+
+            document.getElementById("bar-equality").style.width = equality + "%";
+            document.getElementById("bar-markets").style.width = markets + "%";
+            document.getElementById("bar-liberty").style.width = liberty + "%";
+            document.getElementById("bar-authority").style.width = authority + "%";
+
+            drawChart(t);
+        }
+
+        function drawChart(t) {
+            if (getAngle() === "0") {
+                drawChartSquare(t);
+            } else {
+                drawChartDiamond(t);
+            }
+        }
+
+        function drawChartDiamond(t) {
+            var canvas = document.getElementById("nolan-canvas");
+            var ctx = canvas.getContext("2d");
+            var W = 1200, H = 1200;
+            var cx0 = 600, cy0 = 605, R = 350;
+
+            function toD(x, y) {
+                return [cx0 + ((x - y) / 100) * R, cy0 - ((x + y - 100) / 100) * R];
+            }
+
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, W, H);
+
+            function fillQuad(pts, color) {
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                pts.forEach(function (p, i) {
+                    var d = toD(p[0], p[1]);
+                    if (i === 0) ctx.moveTo(d[0], d[1]);
+                    else ctx.lineTo(d[0], d[1]);
+                });
+                ctx.closePath();
+                ctx.fill();
+            }
+            fillQuad([[50, 50], [100, 50], [100, 100], [50, 100]], "#fef5e7");
+            fillQuad([[0, 50], [50, 50], [50, 100], [0, 100]], "#eafaf1");
+            fillQuad([[50, 0], [100, 0], [100, 50], [50, 50]], "#ebf5fb");
+            fillQuad([[0, 0], [50, 0], [50, 50], [0, 50]], "#fdedec");
+
+            ctx.strokeStyle = "#d5dbdb";
+            ctx.lineWidth = 1;
+            ctx.setLineDash([6, 5]);
+            for (var g = 10; g < 100; g += 10) {
+                if (g === 50) continue;
+                var a1 = toD(g, 0), a2 = toD(g, 100);
+                ctx.beginPath(); ctx.moveTo(a1[0], a1[1]); ctx.lineTo(a2[0], a2[1]); ctx.stroke();
+                var b1 = toD(0, g), b2 = toD(100, g);
+                ctx.beginPath(); ctx.moveTo(b1[0], b1[1]); ctx.lineTo(b2[0], b2[1]); ctx.stroke();
+            }
+            ctx.setLineDash([]);
+
+            ctx.strokeStyle = "#1e293b";
+            ctx.lineWidth = 2.5;
+            var m1 = toD(50, 0), m2 = toD(50, 100);
+            ctx.beginPath(); ctx.moveTo(m1[0], m1[1]); ctx.lineTo(m2[0], m2[1]); ctx.stroke();
+            var m3 = toD(0, 50), m4 = toD(100, 50);
+            ctx.beginPath(); ctx.moveTo(m3[0], m3[1]); ctx.lineTo(m4[0], m4[1]); ctx.stroke();
+
+            var c0 = toD(0, 0), c1 = toD(100, 0), c2 = toD(100, 100), c3 = toD(0, 100);
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]);
+            ctx.lineTo(c2[0], c2[1]); ctx.lineTo(c3[0], c3[1]);
+            ctx.closePath();
+            ctx.stroke();
+
+            ctx.fillStyle = "#475569";
+            ctx.font = "15px system-ui, sans-serif";
+            for (var k = 0; k <= 100; k += 20) {
+                var pL = toD(0, k);
+                ctx.textAlign = "right";
+                ctx.textBaseline = "top";
+                ctx.fillText(k + "%", pL[0] - 12, pL[1] + 8);
+                if (k > 0) {
+                    var pR = toD(k, 0);
+                    ctx.textAlign = "left";
+                    ctx.fillText(k + "%", pR[0] + 12, pR[1] + 8);
+                }
+            }
+
+            ctx.fillStyle = "#0f172a";
+            ctx.font = "bold 28px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "alphabetic";
+            ctx.fillText(t.chartTitle, W / 2, 46);
+
+            ctx.fillStyle = "#64748b";
+            ctx.font = "16px system-ui, sans-serif";
+            ctx.textBaseline = "middle";
+            ctx.save();
+            ctx.translate(cx0 - R * 0.67, cy0 + R * 0.67);
+            ctx.rotate(Math.PI / 4);
+            ctx.fillText(t.yAxisDiag, 0, 0);
+            ctx.restore();
+
+            ctx.save();
+            ctx.translate(cx0 + R * 0.67, cy0 + R * 0.67);
+            ctx.rotate(-Math.PI / 4);
+            ctx.fillText(t.xAxisDiag, 0, 0);
+            ctx.restore();
+
+            function qOuter(arr, x, y, align, color) {
+                ctx.fillStyle = color;
+                ctx.textAlign = align;
+                ctx.textBaseline = "middle";
+                ctx.font = "bold 18px system-ui, sans-serif";
+                ctx.fillText(arr[0], x, y - 11);
+                ctx.font = "bold 15px system-ui, sans-serif";
+                ctx.fillText(arr[1], x, y + 12);
+            }
+            qOuter(t.qLib, cx0, cy0 - R - 46, "center", "#b7950b");
+            qOuter(t.qLeft, cx0 - R - 16, cy0 - 26, "right", "#1e8449");
+            qOuter(t.qRight, cx0 + R + 16, cy0 - 26, "left", "#2471a3");
+            qOuter(t.qAuth, cx0, cy0 + R + 54, "center", "#a93226");
+
+            function drawTagD(text, x, y, align, font, color) {
+                ctx.font = font;
+                var w = ctx.measureText(text).width + 10;
+                var rx = align === "left" ? x - 5 : (align === "right" ? x - w + 5 : x - w / 2);
+                ctx.fillStyle = "rgba(255, 255, 255, 0.84)";
+                ctx.fillRect(rx, y - 11, w, 22);
+                ctx.fillStyle = color;
+                ctx.textAlign = align;
+                ctx.textBaseline = "middle";
+                ctx.fillText(text, x, y);
+            }
+
+            function drawCurve(x1, y1, x2, y2, color, lw, rad) {
+                var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+                var dx = x2 - x1, dy = y2 - y1;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.quadraticCurveTo(mx - dy * rad, my + dx * rad, x2, y2);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = lw;
+                ctx.stroke();
+            }
+
+            var dMedians = [
+                [t.medians[0][0], 60, 55, 10, 12, "left"],
+                [t.medians[1][0], 42, 58, -10, 14, "right"],
+                [t.medians[2][0], 68, 65, 0, -18, "center"],
+                [t.medians[3][0], 48, 72, -10, -12, "right"]
+            ];
+            dMedians.forEach(function (m) {
+                var pt = toD(m[1], m[2]);
+                ctx.fillStyle = "#475569";
+                ctx.fillRect(pt[0] - 5, pt[1] - 5, 10, 10);
+                drawTagD(m[0], pt[0] + m[3], pt[1] + m[4], m[5], "bold 15px system-ui, sans-serif", "#334155");
+            });
+
+            var figures = [
+                ["Milton Friedman", 90, 82, -12, 8, "right", false],
+                ["Javier Milei", 88, 55, 12, -8, "left", false],
+                ["Elon Musk", 78, 52, 12, -8, "left", false],
+                ["Bernie Sanders", 22, 72, -12, -8, "right", false],
+                ["Barack Obama", 42, 62, -26, -18, "right", true],
+                ["Emmanuel Macron", 52, 48, 24, -12, "left", true],
+                ["Margaret Thatcher", 82, 42, -12, 0, "right", false],
+                ["Donald Trump", 65, 25, 12, 8, "left", false],
+                ["Karl Marx", 5, 40, 12, -8, "left", false],
+                ["Vladimir Putin", 35, 12, -12, -8, "right", false],
+                ["Benito Mussolini", 24, 6, -28, -14, "right", true],
+                ["Joseph Stalin", 5, 5, 14, -20, "left", true],
+                ["Adolf Hitler", 18, 2, -28, -10, "right", true]
+            ];
+            figures.forEach(function (f) {
+                var pt = toD(f[1], f[2]);
+                ctx.beginPath();
+                ctx.arc(pt[0], pt[1], 5.5, 0, Math.PI * 2);
+                ctx.fillStyle = "#6d28d9";
+                ctx.fill();
+                if (f[6]) {
+                    drawCurve(pt[0], pt[1], pt[0] + f[3], pt[1] + f[4], "rgba(148, 163, 184, 0.75)", 1.3, 0.18);
+                }
+                drawTagD(f[0], pt[0] + f[3], pt[1] + f[4], f[5], "15px system-ui, sans-serif", "#0f172a");
+            });
+
+            var up = toD(markets, liberty);
+            var skipped = Math.max(0, (nPerAxis * 2) - ne - ng);
+            var basePts = nPerAxis >= 24 ? 6 : 8;
+            var haloR = ((basePts + skipped * 1.2) / 100) * R * Math.SQRT2;
+            ctx.beginPath();
+            ctx.arc(up[0], up[1], haloR, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(185, 119, 14, 0.20)";
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(up[0], up[1], 9, 0, Math.PI * 2);
+            ctx.fillStyle = "#b9770e";
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = "#ffffff";
+            ctx.stroke();
+
+            ctx.font = "bold 17px system-ui, sans-serif";
+            var tw = ctx.measureText(t.you).width + 24;
+            var bx = up[0] > cx0 ? Math.max(24, up[0] - tw - 28) : Math.min(W - tw - 24, up[0] + 28);
+            var by = up[1] < 240 ? up[1] + 28 : up[1] - 58;
+            drawCurve(up[0], up[1], bx + tw / 2, by + 17, "#b9770e", 1.8, -0.15);
+
+            ctx.fillStyle = "#ffffff";
+            ctx.strokeStyle = "#b9770e";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, tw, 34, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#7e5109";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(t.you, bx + tw / 2, by + 17);
+
+            ctx.fillStyle = "#94a3b8";
+            ctx.font = "13px system-ui, sans-serif";
+            ctx.textAlign = "right";
+            ctx.fillText(t.chartNote, W - 36, H - 14);
+        }
+
+        function drawChartSquare(t) {
+            var canvas = document.getElementById("nolan-canvas");
+            var ctx = canvas.getContext("2d");
+            var W = 1200, H = 1200;
+            var padL = 110, padR = 50, padT = 85, padB = 105;
+            var plotW = W - padL - padR;
+            var plotH = H - padT - padB;
+
+            function px(x) { return padL + (x / 100) * plotW; }
+            function py(y) { return padT + ((100 - y) / 100) * plotH; }
+
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, W, H);
+
+            ctx.fillStyle = "#eafaf1"; ctx.fillRect(px(0), py(100), plotW / 2, plotH / 2);
+            ctx.fillStyle = "#fef5e7"; ctx.fillRect(px(50), py(100), plotW / 2, plotH / 2);
+            ctx.fillStyle = "#fdedec"; ctx.fillRect(px(0), py(50), plotW / 2, plotH / 2);
+            ctx.fillStyle = "#ebf5fb"; ctx.fillRect(px(50), py(50), plotW / 2, plotH / 2);
+
+            ctx.strokeStyle = "#d5dbdb";
+            ctx.lineWidth = 1;
+            ctx.setLineDash([6, 5]);
+            for (var g = 10; g < 100; g += 10) {
+                if (g === 50) continue;
+                ctx.beginPath(); ctx.moveTo(px(g), py(0)); ctx.lineTo(px(g), py(100)); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(px(0), py(g)); ctx.lineTo(px(100), py(g)); ctx.stroke();
+            }
+            ctx.setLineDash([]);
+
+            ctx.strokeStyle = "#1e293b";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(px(50), py(0)); ctx.lineTo(px(50), py(100)); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(px(0), py(50)); ctx.lineTo(px(100), py(50)); ctx.stroke();
+            ctx.lineWidth = 2;
+            ctx.strokeRect(padL, padT, plotW, plotH);
+
+            ctx.fillStyle = "#475569";
+            ctx.font = "16px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            for (var k = 0; k <= 100; k += 10) {
+                ctx.fillText(k + "%", px(k), padT + plotH + 26);
+            }
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+            for (var k = 0; k <= 100; k += 10) {
+                ctx.fillText(k + "%", padL - 12, py(k));
+            }
+
+            ctx.fillStyle = "#0f172a";
+            ctx.font = "bold 28px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(t.chartTitle, W / 2, 42);
+
+            ctx.font = "bold 18px system-ui, sans-serif";
+            ctx.fillText(t.xAxis, padL + plotW / 2, H - 30);
+
+            ctx.save();
+            ctx.translate(32, padT + plotH / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText(t.yAxis, 0, 0);
+            ctx.restore();
+
+            function qLabel(arr, x, y, color) {
+                ctx.fillStyle = color;
+                ctx.font = "bold 18px system-ui, sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(arr[0], px(x), py(y) - 11);
+                ctx.font = "bold 15px system-ui, sans-serif";
+                ctx.fillText(arr[1], px(x), py(y) + 12);
+            }
+            qLabel(t.qLeft, 25, 94, "#1e8449");
+            qLabel(t.qLib, 75, 94, "#b7950b");
+            qLabel(t.qAuth, 22, 28, "#a93226");
+            qLabel(t.qRight, 75, 6, "#2471a3");
+
+            function drawTag(text, x, y, align, font, color) {
+                ctx.font = font;
+                var w = ctx.measureText(text).width + 8;
+                var rx = align === "left" ? x - 4 : x - w + 4;
+                ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+                ctx.fillRect(rx, y - 10, w, 20);
+                ctx.fillStyle = color;
+                ctx.textAlign = align;
+                ctx.textBaseline = "middle";
+                ctx.fillText(text, x, y);
+            }
+
+            t.medians.forEach(function (m) {
+                var cx = px(m[1]), cy = py(m[2]);
+                ctx.fillStyle = "#475569";
+                ctx.fillRect(cx - 5, cy - 5, 10, 10);
+                drawTag(m[0], cx + m[3], cy - m[4], m[3] >= 0 ? "left" : "right", "bold 15px system-ui, sans-serif", "#334155");
+            });
+
+            var figures = [
+                ["Milton Friedman", 90, 82, -8, 8],
+                ["Javier Milei", 88, 55, -8, 8],
+                ["Elon Musk", 78, 52, 8, 6],
+                ["Margaret Thatcher", 82, 42, 8, 6],
+                ["Donald Trump", 65, 25, 8, -8],
+                ["Emmanuel Macron", 52, 48, 8, -6],
+                ["Barack Obama", 42, 62, 8, 6],
+                ["Bernie Sanders", 22, 72, -8, 8],
+                ["Karl Marx", 5, 40, 8, -6],
+                ["Vladimir Putin", 35, 12, 8, -2],
+                ["Benito Mussolini", 24, 6, 8, 8],
+                ["Adolf Hitler", 18, 2, 8, -2],
+                ["Joseph Stalin", 5, 5, 8, 8]
+            ];
+            figures.forEach(function (f) {
+                var cx = px(f[1]), cy = py(f[2]);
+                ctx.beginPath();
+                ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+                ctx.fillStyle = "#6d28d9";
+                ctx.fill();
+                drawTag(f[0], cx + f[3], cy - f[4], f[3] >= 0 ? "left" : "right", "15px system-ui, sans-serif", "#0f172a");
+            });
+
+            var ux = px(markets), uy = py(liberty);
+            var skipped = Math.max(0, (nPerAxis * 2) - ne - ng);
+            var baseR = nPerAxis >= 24 ? 16 : 22;
+            var haloR = baseR + skipped * 3;
+            ctx.beginPath();
+            ctx.arc(ux, uy, haloR, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(185, 119, 14, 0.20)";
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(ux, uy, 9, 0, Math.PI * 2);
+            ctx.fillStyle = "#b9770e";
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = "#ffffff";
+            ctx.stroke();
+
+            ctx.font = "bold 17px system-ui, sans-serif";
+            var tw = ctx.measureText(t.you).width + 22;
+            var bx = markets > 62 ? ux - tw - 16 : ux + 16;
+            var by = liberty > 82 ? uy + 24 : uy - 44;
+
+            ctx.fillStyle = "#ffffff";
+            ctx.strokeStyle = "#b9770e";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, tw, 34, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#7e5109";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(t.you, bx + tw / 2, by + 17);
+
+            ctx.fillStyle = "#94a3b8";
+            ctx.font = "13px system-ui, sans-serif";
+            ctx.textAlign = "right";
+            ctx.fillText(t.chartNote, padL + plotW, H - 8);
+        }
+
+        function downloadChart() {
+            var canvas = document.getElementById("nolan-canvas");
+            var link = document.createElement("a");
+            link.download = "nolan-compass.png";
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+        }
+
+        render();
+    </script>
+</body>
+</html>

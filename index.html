@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nolan Compass</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="container">
+        <nav class="topbar">
+            <a href="index.html" class="brand">Nolan Compass</a>
+            <div class="lang-switch">
+                <button class="lang-btn" id="btn-en" onclick="setLang('en')">EN</button>
+                <button class="lang-btn" id="btn-fr" onclick="setLang('fr')">FR</button>
+            </div>
+        </nav>
+
+        <section class="card">
+            <h1 class="hero-title" id="t-title">Nolan Compass</h1>
+            <p class="hero-subtitle" id="t-subtitle">
+                Map your economic and personal liberty views on a two-dimensional Nolan chart. Choose quick (24) or detailed (48) mode.
+            </p>
+
+            <div class="axes-grid">
+                <div class="axis-box">
+                    <div class="axis-box-title" id="t-ax1-title">Economic Freedom</div>
+                    <div class="axis-box-desc" id="t-ax1-desc">State Redistribution (0%) to Free Market (100%)</div>
+                </div>
+                <div class="axis-box">
+                    <div class="axis-box-title" id="t-ax2-title">Personal Liberty</div>
+                    <div class="axis-box-desc" id="t-ax2-desc">State Authority (0%) to Individual Liberty (100%)</div>
+                </div>
+            </div>
+
+            <div class="actions-row">
+                <a href="quiz.html?mode=24" class="btn btn-primary" id="t-start-24">Quick Mode (24 questions)</a>
+                <a href="quiz.html?mode=48" class="btn btn-secondary" id="t-start-48">Detailed Mode (48 questions)</a>
+            </div>
+            <p class="footer-note" id="t-note">100% client-side. No answers or personal data are stored or sent.</p>
+        </section>
+    </main>
+
+    <script>
+        var I18N = {
+            en: {
+                title: "Nolan Compass",
+                subtitle: "Map your economic and personal liberty views on a two-dimensional Nolan chart. Choose quick (24) or detailed (48) mode.",
+                ax1Title: "Economic Freedom",
+                ax1Desc: "State Redistribution (0%) to Free Market (100%)",
+                ax2Title: "Personal Liberty",
+                ax2Desc: "State Authority (0%) to Individual Liberty (100%)",
+                start24: "Quick Mode (24 questions)",
+                start48: "Detailed Mode (48 questions)",
+                note: "100% client-side. No answers or personal data are stored or sent."
+            },
+            fr: {
+                title: "Boussole de Nolan",
+                subtitle: "Situez vos positions économiques et vos libertés individuelles sur un diagramme de Nolan. Mode rapide (24) ou précis (48).",
+                ax1Title: "Liberté économique",
+                ax1Desc: "Redistribution / État (0 %) vers Marché libre (100 %)",
+                ax2Title: "Libertés individuelles",
+                ax2Desc: "Autorité / Ordre (0 %) vers Liberté individuelle (100 %)",
+                start24: "Mode rapide (24 questions)",
+                start48: "Mode précis (48 questions)",
+                note: "100 % local dans votre navigateur. Aucune donnée n'est collectée."
+            }
+        };
+
+        function getLang() {
+            var saved = localStorage.getItem("nolan_lang");
+            if (saved === "en" || saved === "fr") return saved;
+            return (navigator.language || "en").toLowerCase().startsWith("fr") ? "fr" : "en";
+        }
+
+        function setLang(lang) {
+            localStorage.setItem("nolan_lang", lang);
+            applyLang(lang);
+        }
+
+        function applyLang(lang) {
+            var t = I18N[lang];
+            document.documentElement.lang = lang;
+            document.getElementById("btn-en").classList.toggle("active", lang === "en");
+            document.getElementById("btn-fr").classList.toggle("active", lang === "fr");
+            document.getElementById("t-title").textContent = t.title;
+            document.getElementById("t-subtitle").textContent = t.subtitle;
+            document.getElementById("t-ax1-title").textContent = t.ax1Title;
+            document.getElementById("t-ax1-desc").textContent = t.ax1Desc;
+            document.getElementById("t-ax2-title").textContent = t.ax2Title;
+            document.getElementById("t-ax2-desc").textContent = t.ax2Desc;
+            document.getElementById("t-start-24").textContent = t.start24;
+            document.getElementById("t-start-48").textContent = t.start48;
+            document.getElementById("t-note").textContent = t.note;
+        }
+
+        applyLang(getLang());
+    </script>
+</body>
+</html>
